@@ -1,1 +1,970 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dorm Trader: Ultimate Edition</title>
+    <style>
+        :root {
+            --crt-bg: #050505;
+            --phosphor-green: #33ff33;
+            --phosphor-red: #ff3333;
+            --phosphor-yellow: #ffcc00;
+            --phosphor-blue: #00f0ff;
+            --room-bg: #1a1a24;
+            --text-glow: 0 0 5px rgba(51, 255, 51, 0.7);
+        }
+
+        body {
+            margin: 0; padding: 0; background-color: #0d0d12; color: white;
+            font-family: 'Courier New', Courier, monospace; display: flex;
+            justify-content: center; align-items: center; min-height: 100vh; overflow: hidden;
+        }
+
+        #game-wrapper { display: flex; gap: 20px; max-width: 1100px; width: 100%; padding: 20px; }
+
+        /* --- ROOM SECTION --- */
+        #room-container {
+            flex: 1; background-color: var(--room-bg); border: 4px solid #2a2a35; border-radius: 8px;
+            padding: 20px; position: relative; display: flex; flex-direction: column; box-shadow: inset 0 0 50px rgba(0,0,0,0.8);
+        }
+
+        .room-header { color: #888; border-bottom: 2px dashed #444; padding-bottom: 10px; margin-bottom: 10px; }
+        .room-header h2 { margin: 0; font-size: 1.5rem; color: #ccc; }
+        .room-header p { margin: 5px 0 0 0; font-size: 0.9rem; }
+
+        .bar-container { width: 100%; background: #111; height: 16px; border-radius: 4px; margin-top: 6px; border: 1px solid #444; position: relative; overflow: hidden; }
+        .bar-fill { height: 100%; width: 100%; background: var(--phosphor-green); transition: width 0.3s, background-color 0.3s; }
+        .bar-label { position: absolute; top: 0; left: 5px; font-size: 0.70rem; color: white; line-height: 16px; font-weight: bold; text-shadow: 1px 1px 2px black; }
+
+        #room-scene { flex: 1; position: relative; background: linear-gradient(to bottom, transparent 80%, #222 80%); margin-top: 10px; }
+        .room-item { position: absolute; font-size: 3rem; transition: all 0.3s ease; filter: drop-shadow(2px 2px 4px rgba(0,0,0,0.5)); display: none; }
+        
+        #item-pot { bottom: 20px; left: 10px; font-size: 2rem; }
+        #item-fan { bottom: 20px; right: 20px; font-size: 2.5rem; }
+        #item-chair { bottom: 10px; left: 40%; font-size: 4rem; z-index: 2; }
+        #item-monitor-upg { bottom: 60px; left: 45%; font-size: 3rem; z-index: 1; }
+        #item-cars { bottom: 20px; right: 5px; font-size: 2rem; }
+        #player-avatar { position: absolute; bottom: 20px; left: 30%; font-size: 4rem; z-index: 1; transition: transform 0.1s; }
+
+        /* --- CRT MONITOR --- */
+        #crt-monitor {
+            flex: 1.6; background-color: #222; padding: 20px; border-radius: 20px;
+            border: 2px solid #111; box-shadow: 0 10px 30px rgba(0,0,0,0.8), inset 0 0 10px rgba(255,255,255,0.1);
+            position: relative; height: 620px; overflow: hidden;
+        }
+
+        .screen-bezel {
+            background-color: var(--crt-bg); border-radius: 10px; height: 100%; position: relative;
+            overflow: hidden; box-shadow: inset 0 0 20px rgba(0,0,0,1); display: flex; flex-direction: column; transition: all 0.2s;
+        }
+
+        .scanlines {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            background-size: 100% 4px, 3px 100%; pointer-events: none; z-index: 10;
+        }
+
+        /* Animations */
+        @keyframes glitchAnim {
+            0% { transform: translate(0); filter: hue-rotate(0deg); }
+            20% { transform: translate(-5px, 5px) skewX(10deg); filter: hue-rotate(90deg) invert(0.2); }
+            40% { transform: translate(5px, -5px) skewX(-10deg); filter: hue-rotate(180deg) invert(0.4); }
+            60% { transform: translate(-5px, -5px) skewX(20deg); filter: hue-rotate(270deg) invert(0.6); }
+            80% { transform: translate(5px, 5px) skewX(-20deg); filter: hue-rotate(360deg) invert(0.8); }
+            100% { transform: translate(0); filter: hue-rotate(0deg); }
+        }
+        .glitch-active { animation: glitchAnim 0.15s infinite; }
+
+        @keyframes panicShake {
+            0% { transform: translate(3px, 3px) rotate(0deg); }
+            25% { transform: translate(-3px, -2px) rotate(-1deg); }
+            50% { transform: translate(-2px, 3px) rotate(1deg); }
+            75% { transform: translate(3px, -2px) rotate(-1deg); }
+            100% { transform: translate(2px, 2px) rotate(0deg); }
+        }
+        .panic-active { animation: panicShake 0.1s infinite; box-shadow: inset 0 0 40px rgba(255,0,0,0.3); border: 2px solid var(--phosphor-red); }
+
+        .screen-content {
+            padding: 12px; z-index: 2; position: relative; color: var(--phosphor-green);
+            text-shadow: var(--text-glow); display: flex; flex-direction: column; height: 100%; box-sizing: border-box;
+        }
+
+        /* Telegram Notification Icon */
+        #telegram-icon {
+            position: absolute; top: 15px; right: 20px; font-size: 2rem; z-index: 15;
+            cursor: pointer; display: none; animation: pulseRing 1s infinite;
+            background: rgba(0,0,0,0.5); border-radius: 50%; padding: 5px; border: 2px solid var(--phosphor-blue);
+        }
+        @keyframes pulseRing { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(0, 240, 255, 0.7); } 70% { transform: scale(1.1); box-shadow: 0 0 0 10px rgba(0, 240, 255, 0); } 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(0, 240, 255, 0); } }
+
+        /* News Ticker */
+        .news-ticker { background: #111; border: 1px solid var(--phosphor-green); padding: 5px; margin-bottom: 5px; font-size: 0.8rem; white-space: nowrap; overflow: hidden; position: relative; }
+        #ticker-text { display: inline-block; padding-left: 100%; animation: scrollTicker 18s linear infinite; }
+        @keyframes scrollTicker { 0% { transform: translateX(0); } 100% { transform: translateX(-200%); } }
+
+        /* Tabs Navigation */
+        .tabs { display: flex; border-bottom: 2px solid #225522; margin-bottom: 10px; }
+        .tab-btn { flex: 1; background: transparent; color: #555; border: none; padding: 8px; font-family: 'Courier New', Courier, monospace; font-weight: bold; cursor: pointer; transition: all 0.2s; }
+        .tab-btn.active { color: var(--phosphor-green); background: rgba(0, 255, 0, 0.1); border-bottom: 2px solid var(--phosphor-green); text-shadow: var(--text-glow); }
+        .tab-content { display: none; flex-direction: column; flex: 1; overflow-y: auto; }
+        .tab-content.active { display: flex; }
+
+        /* Shop Sub-Tabs */
+        .shop-sub-tabs { display: flex; gap: 5px; margin-bottom: 10px; flex-wrap: wrap; }
+        .sub-tab-btn { background: #111; color: #888; border: 1px solid #333; padding: 5px; font-size: 0.7rem; font-family: 'Courier New', monospace; cursor: pointer; flex: 1; text-align: center; }
+        .sub-tab-btn.active { background: rgba(0, 255, 0, 0.15); color: var(--phosphor-green); border-color: var(--phosphor-green); text-shadow: var(--text-glow); font-weight: bold; }
+        .shop-category-content { display: none; }
+        .shop-category-content.active { display: block; }
+
+        /* HUD */
+        .hud-header { display: flex; justify-content: space-between; border-bottom: 1px dashed var(--phosphor-green); padding-bottom: 5px; margin-bottom: 10px; font-size: 0.85rem; }
+        
+        /* Coin Categories Grid */
+        .coin-categories { display: flex; gap: 5px; margin-bottom: 5px; transition: opacity 0.3s; }
+        .tier-group { flex: 1; border: 1px solid #225522; background: rgba(0,255,0,0.02); padding: 3px; display: flex; flex-direction: column; }
+        .tier-title { font-size: 0.65rem; color: #888; text-align: center; border-bottom: 1px solid #333; margin-bottom: 3px; padding-bottom: 2px; }
+        .tier-btns { display: flex; flex-direction: column; gap: 3px; }
+        .coin-btn { padding: 4px; background: #111; color: #888; border: 1px solid #333; font-size: 0.7rem; font-family: 'Courier New', monospace; cursor: pointer; text-align: left; }
+        .coin-btn.active { background: rgba(0, 255, 0, 0.15); color: var(--phosphor-green); border-color: var(--phosphor-green); text-shadow: var(--text-glow); font-weight: bold; }
+
+        /* Chart */
+        #chart-container { width: 100%; height: 130px; border: 1px solid #225522; margin-bottom: 10px; position: relative; background: rgba(0, 20, 0, 0.3); }
+        canvas { width: 100%; height: 100%; display: block; }
+        #price-ticker { position: absolute; top: 5px; right: 10px; font-size: 1.1rem; font-weight: bold; }
+
+        /* Trading Controls */
+        .trade-input-group { display: flex; gap: 5px; margin-bottom: 5px; align-items: center; }
+        .trade-input-group input { flex: 1; background: #111; border: 1px solid var(--phosphor-green); color: var(--phosphor-green); padding: 6px; font-family: 'Courier New', monospace; font-weight: bold; outline: none; }
+        .trade-input-group button { padding: 6px 8px; background: #222; color: #ccc; border: 1px solid #444; cursor: pointer; font-family: monospace; }
+        .trade-input-group button:hover { background: #444; }
+
+        .controls { display: flex; gap: 10px; margin-bottom: 10px; position: relative;}
+        .controls button { flex: 1; padding: 10px; font-family: monospace; font-weight: bold; font-size: 1rem; cursor: pointer; border-radius: 4px; border: 2px solid; }
+        .btn-buy { background: rgba(0, 255, 0, 0.1); color: var(--phosphor-green); border-color: var(--phosphor-green); text-shadow: var(--text-glow); }
+        .btn-buy:hover:not(:disabled) { background: rgba(0, 255, 0, 0.3); }
+        .btn-sell { background: rgba(255, 0, 0, 0.1); color: var(--phosphor-red); border-color: var(--phosphor-red); text-shadow: 0 0 5px rgba(255, 51, 51, 0.7); }
+        .btn-sell:hover:not(:disabled) { background: rgba(255, 0, 0, 0.3); }
+        .controls button:disabled { border-color: #555; color: #555; background: #222; cursor: not-allowed; text-shadow: none; }
+        
+        #pc-broken-msg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); color: var(--phosphor-red); display: none; align-items: center; justify-content: center; font-weight: bold; z-index: 5; border: 1px solid var(--phosphor-red); }
+
+        /* Staking & Portfolio */
+        .bottom-panels { display: flex; gap: 10px; flex: 1; min-height: 80px; }
+        .panel-box { flex: 1; background: rgba(0,255,0,0.02); border: 1px dashed #225522; padding: 5px; font-size: 0.75rem; display: flex; flex-direction: column; }
+        
+        .portfolio-list { overflow-y: auto; flex: 1; margin-top: 5px; border-top: 1px solid #333; padding-top: 5px;}
+        .port-item { display: flex; justify-content: space-between; margin-bottom: 3px; }
+
+        /* Shop Area */
+        .shop-list::-webkit-scrollbar { width: 5px; }
+        .shop-list::-webkit-scrollbar-thumb { background: var(--phosphor-green); }
+        .shop-item { display: flex; justify-content: space-between; align-items: center; background: rgba(255, 255, 255, 0.05); padding: 6px; margin-bottom: 6px; border: 1px solid #333; }
+        .btn-shop { background: transparent; color: var(--phosphor-green); border: 1px solid var(--phosphor-green); padding: 5px 10px; cursor: pointer; font-family: monospace; font-size:0.8rem;}
+        .btn-shop:disabled { border-color: #555; color: #555; cursor: not-allowed; }
+
+        /* Overlays */
+        .overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: none; flex-direction: column; justify-content: center; align-items: center; z-index: 20; text-shadow: none; text-align: center; padding: 20px; }
+        #alert-insane { background: rgba(150, 0, 0, 0.95); color: white; }
+        #alert-insane h1 { font-size: 3rem; margin: 0; animation: shake 0.1s infinite; }
+        
+        #overlay-scam { background: rgba(0, 0, 0, 0.95); border: 2px solid var(--phosphor-blue); }
+        #overlay-scam h2 { color: var(--phosphor-blue); margin-top:0; }
+        
+        #overlay-blackout { background: black; color: #333; z-index: 99; text-shadow: none; }
+        
+        .processing { position: absolute; top:50%; left:50%; transform: translate(-50%, -50%); background: #000; padding: 10px; border: 1px solid var(--phosphor-yellow); color: var(--phosphor-yellow); display: none; z-index: 15; font-weight: bold;}
+
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <!-- DORM ROOM -->
+    <div id="room-container">
+        <div class="room-header">
+            <h2>DORM ROOM</h2>
+            <p id="room-status">Status: Messy & Lonely</p>
+            
+            <div class="bar-container">
+                <div id="mh-bar" class="bar-fill"></div>
+                <div class="bar-label">SANITY (MENTAL)</div>
+            </div>
+            <div class="bar-container" style="margin-top: 5px;">
+                <div id="pc-bar" class="bar-fill" style="background: #33aaff;"></div>
+                <div class="bar-label">PC CONDITION</div>
+            </div>
+            <div class="bar-container" style="margin-top: 5px;">
+                <div id="mon-bar" class="bar-fill" style="background: #aa33ff;"></div>
+                <div class="bar-label">MONITOR CONDITION</div>
+            </div>
+        </div>
+        <div id="room-scene">
+            <div id="player-avatar">🧑‍💻</div>
+            <div id="item-pot" class="room-item">🪴</div>
+            <div id="item-fan" class="room-item">🎐</div>
+            <div id="item-chair" class="room-item">💺</div>
+            <div id="item-monitor-upg" class="room-item">🖥️</div>
+            <div id="item-cars" class="room-item">🏎️</div>
+        </div>
+    </div>
+
+    <!-- CRT MONITOR -->
+    <div id="crt-monitor">
+        <div class="screen-bezel" id="main-screen">
+            <div class="scanlines"></div>
+            
+            <!-- Telegram Icon -->
+            <div id="telegram-icon" onclick="openFomo()">📱❗</div>
+
+            <div id="processing-trade" class="processing">EXECUTING ORDER...</div>
+
+            <!-- Overlays -->
+            <div id="overlay-blackout" class="overlay">
+                <h1 style="color: #222; margin:0;">BLACKOUT</h1>
+            </div>
+
+            <div id="alert-insane" class="overlay">
+                <h1>INSANE!!!</h1>
+                <p>The market broke your mind. You've been sent to the asylum.</p>
+                <button class="btn-shop" style="margin-top:20px; border-color:white; color:white;" onclick="resetGame()">Start over ($10)</button>
+            </div>
+
+            <!-- FOMO TELEGRAM POPUP -->
+            <div id="overlay-scam" class="overlay">
+                <h2>📱 VIP TELEGRAM GROUP 📱</h2>
+                <p><b>INSIDER INFO:</b> Naga Coin (NAGA) is skyrocketing right now!</p>
+                <p style="font-size:0.8rem; color:#888;">(Warning: Extreme Volatility. Be ready to sell fast!)</p>
+                <p style="margin: 5px 0;">How much capital to risk?</p>
+                <div style="display:flex; gap:5px; margin-top:10px;">
+                    <button class="btn-buy" style="color:#00f0ff; border-color:#00f0ff; font-size: 0.8rem;" onclick="betFomoCoin(0.25)">25%</button>
+                    <button class="btn-buy" style="color:#00f0ff; border-color:#00f0ff; font-size: 0.8rem;" onclick="betFomoCoin(0.50)">50%</button>
+                    <button class="btn-buy" style="color:#00f0ff; border-color:#00f0ff; font-size: 0.8rem;" onclick="betFomoCoin(0.75)">75%</button>
+                    <button class="btn-buy" style="color:var(--phosphor-yellow); border-color:var(--phosphor-yellow); font-size: 0.8rem;" onclick="betFomoCoin(1.0)">ALL IN</button>
+                </div>
+                <button class="btn-sell" style="margin-top: 15px; width: 50%;" onclick="closeFomo()">IGNORE</button>
+            </div>
+
+            <div class="screen-content">
+                
+                <div class="news-ticker">
+                    <span id="ticker-text">[SYSTEM] Trading Terminal Active... Beware of blackouts.</span>
+                </div>
+
+                <!-- TABS -->
+                <div class="tabs">
+                    <button class="tab-btn active" onclick="switchTab('market')">MARKET</button>
+                    <button class="tab-btn" onclick="switchTab('shop')">UPGRADE SHOP</button>
+                </div>
+
+                <div class="hud-header">
+                    <div>CASH: $<span id="val-balance">10.00</span></div>
+                    <div>NET WORTH: $<span id="val-networth">10.00</span></div>
+                </div>
+
+                <!-- TAB: MARKET -->
+                <div id="tab-market" class="tab-content active">
+                    
+                    <div class="coin-categories" id="coin-categories">
+                        <!-- Tier 1 -->
+                        <div class="tier-group">
+                            <div class="tier-title">T1: Stable</div>
+                            <div class="tier-btns">
+                                <button class="coin-btn active" id="btn-coin-BTC" onclick="selectCoin('BTC')">BiteCoin</button>
+                                <button class="coin-btn" id="btn-coin-ETH" onclick="selectCoin('ETH')">Ethereon</button>
+                                <button class="coin-btn" id="btn-coin-SOL" onclick="selectCoin('SOL')">Solunar</button>
+                            </div>
+                        </div>
+                        <!-- Tier 2 -->
+                        <div class="tier-group">
+                            <div class="tier-title">T2: Meme</div>
+                            <div class="tier-btns">
+                                <button class="coin-btn" id="btn-coin-DOGE" onclick="selectCoin('DOGE')">DoggoCoin</button>
+                                <button class="coin-btn" id="btn-coin-JUP" onclick="selectCoin('JUP')">Jupit</button>
+                                <button class="coin-btn" id="btn-coin-PUGDI" onclick="selectCoin('PUGDI')">Pugdi</button>
+                            </div>
+                        </div>
+                        <!-- Tier 3 -->
+                        <div class="tier-group">
+                            <div class="tier-title">T3: Degen</div>
+                            <div class="tier-btns">
+                                <button class="coin-btn" id="btn-coin-CUMI" onclick="selectCoin('CUMI')">CumiGame</button>
+                                <button class="coin-btn" id="btn-coin-PEPE" onclick="selectCoin('PEPE')">PepeFrog</button>
+                                <button class="coin-btn" id="btn-coin-SHIB" onclick="selectCoin('SHIB')">ShibuInu</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="chart-container">
+                        <canvas id="priceChart"></canvas>
+                        <div id="price-ticker" class="color-green">$60000.00</div>
+                    </div>
+
+                    <div style="display:flex; justify-content:space-between; margin-bottom: 5px; font-size: 0.8rem;">
+                        <span id="active-coin-name">BiteCoin (BTC)</span>
+                        <span style="color:#aaa;">Selected Price:</span>
+                    </div>
+
+                    <div class="trade-input-group">
+                        <input type="number" id="trade-amount" placeholder="Amount $..." min="0.01">
+                        <button onclick="setPercent(0.25, 'buy')">B25%</button>
+                        <button onclick="setPercent(0.50, 'buy')">B50%</button>
+                        <button onclick="setPercent(1, 'buy')">B-MAX</button>
+                        <button onclick="setPercent(0.50, 'sell')" style="margin-left: 5px; border-color: var(--phosphor-red); color: var(--phosphor-red);">S50%</button>
+                        <button onclick="setPercent(1, 'sell')" style="border-color: var(--phosphor-red); color: var(--phosphor-red);">S-MAX</button>
+                    </div>
+
+                    <div class="controls">
+                        <div id="pc-broken-msg">PC BROKEN! REPAIR IN SHOP</div>
+                        <button class="btn-buy" id="btn-action-buy" onclick="executeTrade('buy')">BUY</button>
+                        <button class="btn-sell" id="btn-action-sell" onclick="executeTrade('sell')">SELL</button>
+                    </div>
+
+                    <!-- Bottom Panels: Portfolio -->
+                    <div class="bottom-panels">
+                        <div class="panel-box" style="flex: 1;">
+                            <div style="display:flex; justify-content:space-between;">
+                                <b>ASSET PORTFOLIO</b>
+                                <span>Active Assets: <span id="val-asset">0.00</span></span>
+                            </div>
+                            <div class="portfolio-list" id="portfolio-display">
+                                <!-- JS Injected -->
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- TAB: SHOP -->
+                <div id="tab-shop" class="tab-content">
+                    <div class="shop-sub-tabs">
+                        <button class="sub-tab-btn active" onclick="switchShopCat('cons')">CONSUMABLES</button>
+                        <button class="sub-tab-btn" onclick="switchShopCat('deko')">DECOR</button>
+                        <button class="sub-tab-btn" onclick="switchShopCat('fasi')">FACILITY</button>
+                        <button class="sub-tab-btn" onclick="switchShopCat('room')">ROOM</button>
+                        <button class="sub-tab-btn" onclick="switchShopCat('pc')">PC</button>
+                        <button class="sub-tab-btn" onclick="switchShopCat('mon')">MONITOR</button>
+                    </div>
+
+                    <div class="shop-list">
+                        <div id="cat-cons" class="shop-category-content active"></div>
+                        <div id="cat-deko" class="shop-category-content"></div>
+                        <div id="cat-fasi" class="shop-category-content"></div>
+                        <div id="cat-room" class="shop-category-content"></div>
+                        <div id="cat-pc" class="shop-category-content"></div>
+                        <div id="cat-mon" class="shop-category-content"></div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- STATE GAME ---
+    let balance = 10.00;
+    let mentalHealth = 100;
+    let pcCondition = 100;
+    let monitorCondition = 100;
+    
+    let isGameRunning = true;
+    let bearMarketTicks = 0;
+    
+    // Blackout States
+    let blackoutTimer = 0;
+    let isPreparingBlackout = false;
+    let monitorGlitchTimer = 0;
+    
+    // FOMO Minigame States
+    let fomoState = { active: false, type: 'rugpull', ticksLeft: 0, initialInvestment: 0 };
+    
+    function generateInitialCandles(basePrice) {
+        let arr = [];
+        for(let i=0; i<40; i++) arr.push({o: basePrice, h: basePrice, l: basePrice, c: basePrice});
+        return arr;
+    }
+
+    const coins = {
+        'BTC': { id: 'BTC', name: 'BiteCoin', tier: 1, price: 60000, asset: 0, volatility: 0.004, baseBias: 0.50, history: generateInitialCandles(60000) },
+        'ETH': { id: 'ETH', name: 'Ethereon', tier: 1, price: 3000, asset: 0, volatility: 0.006, baseBias: 0.50, history: generateInitialCandles(3000) },
+        'SOL': { id: 'SOL', name: 'Solunar', tier: 1, price: 150, asset: 0, volatility: 0.008, baseBias: 0.50, history: generateInitialCandles(150) },
+        
+        'DOGE': { id: 'DOGE', name: 'DoggoCoin', tier: 2, price: 0.15, asset: 0, volatility: 0.05, baseBias: 0.48, history: generateInitialCandles(0.15) },
+        'JUP':  { id: 'JUP', name: 'Jupit', tier: 2, price: 1.20, asset: 0, volatility: 0.06, baseBias: 0.48, history: generateInitialCandles(1.20) },
+        'PUGDI':{ id: 'PUGDI', name: 'Pugdi', tier: 2, price: 2.50, asset: 0, volatility: 0.07, baseBias: 0.48, history: generateInitialCandles(2.50) },
+        
+        'CUMI': { id: 'CUMI', name: 'CumiGame', tier: 3, price: 0.001, asset: 0, volatility: 0.20, baseBias: 0.40, history: generateInitialCandles(0.001) },
+        'PEPE': { id: 'PEPE', name: 'PepeFrog', tier: 3, price: 0.0005, asset: 0, volatility: 0.22, baseBias: 0.40, history: generateInitialCandles(0.0005) },
+        'SHIB': { id: 'SHIB', name: 'ShibuInu', tier: 3, price: 0.00002, asset: 0, volatility: 0.25, baseBias: 0.40, history: generateInitialCandles(0.00002) },
+        
+        // HIDDEN FOMO COIN
+        'NAGA': { id: 'NAGA', name: 'NagaCoin (VIP)', tier: 3, price: 0.01, asset: 0, volatility: 0.3, baseBias: 0.20, history: generateInitialCandles(0.01) }
+    };
+    
+    let activeCoinId = 'BTC'; 
+    
+    // Toko (Categories)
+    const catalog = [
+        // KONSUMSI & SERVICE 
+        { id: 'kopi', category: 'cons', type: 'cons', name: 'Black Coffee', price: 20, healMH: 50, icon: '☕', desc: '+50% Sanity' },
+        { id: 'anime', category: 'cons', type: 'cons', name: 'Watch Anime', price: 50, healMH: 100, icon: '📺', desc: 'Full Sanity' },
+        { id: 'rep_pc', category: 'cons', type: 'cons', name: 'Repair PC', price: 40, healPC: 100, icon: '🔧', desc: 'Fix PC to 100%' },
+        { id: 'rep_mon', category: 'cons', type: 'cons', name: 'Repair Monitor', price: 40, healMon: 100, icon: '🪛', desc: 'Fix Screen to 100%' },
+        
+        // DEKORASI 
+        { id: 'dek_kaktus', category: 'deko', type: 'upg', name: 'Cactus Pot', price: 15, icon: '🌵', owned: false, desc: 'Very resilient.' },
+        { id: 'dek_mawar', category: 'deko', type: 'upg', name: 'Rose Pot', price: 45, icon: '🌹', owned: false, desc: 'Soothing scent.' },
+        { id: 'dek_venus', category: 'deko', type: 'upg', name: 'Venus Flytrap', price: 120, icon: '🌱', owned: false, desc: 'Eats mosquitoes.' },
+        { id: 'dek_gundam', category: 'deko', type: 'upg', name: 'Robot Action Figure', price: 300, icon: '🤖', owned: false, desc: 'Weeb collection.' },
+        { id: 'dek_ferrari', category: 'deko', type: 'upg', name: 'Ferrari Miniature', price: 800, icon: '🏎️', owned: false, desc: 'Trading motivation.' },
+        { id: 'dek_waifu', category: 'deko', type: 'upg', name: 'Waifu Figure (Rare)', price: 2500, icon: '💃', owned: false, desc: 'Ultimate stress healer.' },
+
+        // FASILITAS 
+        { id: 'fas_fan', category: 'fasi', type: 'upg', name: 'Desk Fan', price: 50, icon: '🎐', owned: false, desc: 'Prevents slight PC heat.' },
+        { id: 'fas_fiber', category: 'fasi', type: 'upg', name: 'Fiber Internet', price: 300, icon: '🌐', owned: false, desc: 'Less storm glitches & 0 Delay.' },
+        { id: 'fas_woodchair', category: 'fasi', type: 'upg', name: 'Wood Chair', price: 150, icon: '🪑', owned: false, desc: 'Slows mental drop (Low).' },
+        { id: 'fas_steelchair', category: 'fasi', type: 'upg', name: 'Steel Chair', price: 400, icon: '🪑', owned: false, desc: 'Slows mental drop (Med).' },
+        { id: 'fas_gamingchair', category: 'fasi', type: 'upg', name: 'Gaming Chair', price: 1000, icon: '💺', owned: false, desc: 'Slows mental drop (High).' },
+        { id: 'fas_kingchair', category: 'fasi', type: 'upg', name: 'King Chair', price: 5000, icon: '👑', owned: false, desc: 'Slows mental drop (Max).' },
+        { id: 'fas_ac', category: 'fasi', type: 'upg', name: 'AC Unit', price: 1500, icon: '❄️', owned: false, desc: 'Prevents major PC heat.' },
+
+        // ROOM
+        { id: 'rm_apt', category: 'room', type: 'upg', name: 'Apartment', price: 25000, icon: '🏢', owned: false, desc: 'Leave the dorm.' },
+        { id: 'rm_house', category: 'room', type: 'upg', name: 'Basic House', price: 75000, icon: '🏠', owned: false, desc: 'Your own property.' },
+        { id: 'rm_cluster', category: 'room', type: 'upg', name: 'Cluster House', price: 150000, icon: '🏘️', owned: false, desc: 'Safe neighborhood.' },
+        { id: 'rm_townhouse', category: 'room', type: 'upg', name: 'Townhouse', price: 300000, icon: '🏡', owned: false, desc: 'Modern lifestyle.' },
+        { id: 'rm_villa', category: 'room', type: 'upg', name: 'Villa', price: 600000, icon: '🏖️', owned: false, desc: 'Tropical trading.' },
+        { id: 'rm_condo', category: 'room', type: 'upg', name: 'Condominium', price: 1200000, icon: '🌇', owned: false, desc: 'High-rise luxury.' },
+        { id: 'rm_penthouse', category: 'room', type: 'upg', name: 'Penthouse', price: 2500000, icon: '🌆', owned: false, desc: 'Top of the world.' },
+        { id: 'rm_mansion', category: 'room', type: 'upg', name: 'Mansion ($5M)', price: 5000000, icon: '🏰', owned: false, desc: 'Beat the Game!' },
+
+        // PC 
+        { id: 'pc_pentium', category: 'pc', type: 'upg', name: 'Used Pentium PC', price: 150, icon: '🧮', owned: false, desc: 'Often freezes & overheats.' },
+        { id: 'pc_i3', category: 'pc', type: 'upg', name: 'Custom PC (i3)', price: 600, icon: '🗄️', owned: false, desc: 'Fairly stable.' },
+        { id: 'pc_gaming', category: 'pc', type: 'upg', name: 'Mid-End Gaming PC', price: 2000, icon: '🕹️', owned: false, desc: 'Rarely acts up.' },
+        { id: 'pc_rog', category: 'pc', type: 'upg', name: 'High-End PC (Watercool)', price: 8000, icon: '❄️', owned: false, desc: 'Very durable & cool.' },
+        { id: 'pc_server', category: 'pc', type: 'upg', name: 'Super Computer Setup', price: 30000, icon: '🗄️', owned: false, desc: 'Immortal trading machine.' },
+
+        // MONITOR
+        { id: 'mon_lcd', category: 'mon', type: 'upg', name: 'LCD Monitor', price: 300, icon: '📺', owned: false, desc: 'Flat screen. Breaks easily.' },
+        { id: 'mon_led', category: 'mon', type: 'upg', name: 'LED Monitor', price: 800, icon: '🖥️', owned: false, desc: 'Modern standard.' },
+        { id: 'mon_ips', category: 'mon', type: 'upg', name: 'IPS Monitor', price: 2500, icon: '💻', owned: false, desc: 'Visual accuracy.' },
+        { id: 'mon_oled', category: 'mon', type: 'upg', name: '4K OLED Monitor', price: 10000, icon: '🌌', owned: false, desc: 'Luxury. Almost immortal.' },
+        { id: 'mon_multi', category: 'mon', type: 'upg', name: '6-Monitor Setup', price: 40000, icon: '📟', owned: false, desc: 'Ultimate trader setup.' }
+    ];
+
+    // DOM Elements
+    const elBalance = document.getElementById('val-balance');
+    const elNetWorth = document.getElementById('val-networth');
+    const elAsset = document.getElementById('val-asset');
+    const elTickerPrice = document.getElementById('price-ticker');
+    const elInputAmount = document.getElementById('trade-amount');
+    const elTickerText = document.getElementById('ticker-text');
+    const elAvatar = document.getElementById('player-avatar');
+    const canvas = document.getElementById('priceChart');
+    const ctx = canvas.getContext('2d');
+    const elMainScreen = document.getElementById('main-screen');
+
+    function init() {
+        resizeCanvas(); renderShop(); updateUI(); drawChart();
+        setInterval(gameTick, 800); 
+    }
+    window.addEventListener('resize', resizeCanvas);
+    function resizeCanvas() { if(canvas.parentElement) { canvas.width = canvas.parentElement.clientWidth; canvas.height = canvas.parentElement.clientHeight; } }
+    
+    function switchTab(tabId) { 
+        document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active')); 
+        document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active')); 
+        document.getElementById(`tab-${tabId}`).classList.add('active'); 
+        event.target.classList.add('active'); 
+        if(tabId === 'market') resizeCanvas(); 
+    }
+
+    function switchShopCat(catId) {
+        document.querySelectorAll('.shop-category-content').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.sub-tab-btn').forEach(el => el.classList.remove('active'));
+        document.getElementById(`cat-${catId}`).classList.add('active');
+        event.target.classList.add('active');
+    }
+    
+    function selectCoin(id) { 
+        document.querySelectorAll('.coin-btn').forEach(el => el.classList.remove('active')); 
+        let btn = document.getElementById(`btn-coin-${id}`);
+        if(btn) btn.classList.add('active'); 
+        activeCoinId = id; elInputAmount.value = ''; drawChart(); updateUI(); 
+    }
+
+    function setPercent(pct, type) { 
+        if (type === 'buy') {
+            elInputAmount.value = (balance * pct).toFixed(2); 
+        } else if (type === 'sell') {
+            let c = coins[activeCoinId];
+            let valueInUSD = c.asset * c.price * pct;
+            elInputAmount.value = valueInUSD.toFixed(8); 
+        }
+    }
+
+    // --- MAIN GAME LOOP ---
+    function gameTick() {
+        if(!isGameRunning) return;
+
+        // Blackout Logic (Storm -> Glitch -> Blackout)
+        let hasFiber = catalog.find(i=>i.id==='fas_fiber').owned;
+        let blackoutChance = hasFiber ? 0.001 : 0.004; // Fiber drastically reduces storm chance
+
+        if (blackoutTimer > 0) {
+            blackoutTimer--;
+            if (blackoutTimer <= 0) document.getElementById('overlay-blackout').style.display = 'none';
+        } else {
+            if (!isPreparingBlackout && Math.random() < blackoutChance) prepareBlackout();
+        }
+
+        let activeCoinObj = coins[activeCoinId];
+        let activeOldPrice = activeCoinObj.price;
+        
+        // Market Events
+        if (bearMarketTicks > 0) bearMarketTicks--;
+        if (!fomoState.active && Math.random() < 0.015) triggerRandomEvent();
+
+        // FOMO Minigame Logic
+        if (fomoState.active) {
+            fomoState.ticksLeft--;
+            let naga = coins['NAGA'];
+            
+            // Extreme pumping per tick (10% to 80% increases)
+            naga.price *= (1.1 + Math.random() * 0.7); 
+            
+            // Kewarasan terkuras pelan karena tegang saat hold koin FOMO
+            if (naga.asset > 0) {
+                 mentalHealth -= 2; 
+            }
+            
+            if (fomoState.ticksLeft <= 0) {
+                fomoState.active = false;
+                elMainScreen.classList.remove('panic-active');
+                
+                if (fomoState.type === 'rugpull') {
+                    naga.price = 0.00000001; // Likuiditas hilang 100%
+                    if (naga.asset > 0) {
+                        mentalHealth -= 40; 
+                        elTickerText.innerText = "🚨 [VIP] LIQUIDITY PULLED (RUGPULL)! Your money vanished! 🚨";
+                    } else {
+                        elTickerText.innerText = "🚨 [VIP] Scam Coin Rugpulled! Good thing you sold! 🚨";
+                    }
+                } else {
+                    elTickerText.innerText = "🚀 [VIP] Coin successfully Mooned! Secure your profits now! 🚀";
+                }
+            }
+        }
+
+        // Price Update & Candlestick Generation
+        Object.values(coins).forEach(c => {
+            let o = c.price;
+            let closePrice = o;
+            
+            if (c.id === 'NAGA' && fomoState.active) {
+                // Follow fomo logic above
+            } else if (c.id === 'NAGA' && !fomoState.active) {
+                 closePrice = o * 0.95;
+                 if (closePrice <= 0.00000001) closePrice = 0.00000001;
+                 c.price = closePrice;
+            } else {
+                let bias = bearMarketTicks > 0 ? 0.65 : c.baseBias; 
+                let vol = (Math.random() - bias) * (o * c.volatility);
+                closePrice = o + vol;
+                
+                let floorPrice = c.tier === 1 ? 500 : (c.tier === 2 ? 0.001 : 0.0000001);
+                if (closePrice < floorPrice) closePrice = floorPrice;
+                c.price = closePrice;
+            }
+
+            let maxOC = Math.max(o, closePrice);
+            let minOC = Math.min(o, closePrice);
+            let h = maxOC + (Math.random() * c.volatility * o);
+            let l = minOC - (Math.random() * c.volatility * o);
+
+            c.history.shift();
+            c.history.push({o: o, h: h, l: l, c: closePrice});
+        });
+
+        // PC & Monitor Condition Logic
+        let pcDegrade = 0.30; 
+        if (catalog.find(i=>i.id==='pc_server').owned) pcDegrade = 0.01;
+        else if (catalog.find(i=>i.id==='pc_rog').owned) pcDegrade = 0.05;
+        else if (catalog.find(i=>i.id==='pc_gaming').owned) pcDegrade = 0.10;
+        else if (catalog.find(i=>i.id==='pc_i3').owned) pcDegrade = 0.15;
+        else if (catalog.find(i=>i.id==='pc_pentium').owned) pcDegrade = 0.20;
+
+        if (catalog.find(i=>i.id==='fas_ac').owned) pcDegrade *= 0.3; // AC is very effective
+        else if (catalog.find(i=>i.id==='fas_fan').owned) pcDegrade *= 0.8; // Fan slightly effective
+
+        let monDegrade = 0.25; 
+        if (catalog.find(i=>i.id==='mon_multi').owned) monDegrade = 0.01;
+        else if (catalog.find(i=>i.id==='mon_oled').owned) monDegrade = 0.03;
+        else if (catalog.find(i=>i.id==='mon_ips').owned) monDegrade = 0.08;
+        else if (catalog.find(i=>i.id==='mon_led').owned) monDegrade = 0.12;
+        else if (catalog.find(i=>i.id==='mon_lcd').owned) monDegrade = 0.18;
+        
+        pcCondition -= pcDegrade;
+        monitorCondition -= monDegrade;
+        
+        if (pcCondition <= 0) pcCondition = 0;
+        if (monitorCondition <= 0 && !isPreparingBlackout) {
+            monitorCondition = 0;
+            monitorGlitchTimer++;
+            if(monitorGlitchTimer > 12) {
+                elMainScreen.classList.add('glitch-active');
+                setTimeout(() => elMainScreen.classList.remove('glitch-active'), 600);
+                monitorGlitchTimer = 0;
+            }
+        }
+
+        // Mental Health Logic
+        let dekoBonus = 0;
+        let dekoItems = ['dek_kaktus', 'dek_mawar', 'dek_venus', 'dek_gundam', 'dek_ferrari', 'dek_waifu'];
+        dekoItems.forEach(id => {
+            if(catalog.find(i=>i.id===id).owned) dekoBonus += 0.2; 
+        });
+
+        let chairBonus = 0;
+        if (catalog.find(i=>i.id==='fas_kingchair').owned) chairBonus = 1.2;
+        else if (catalog.find(i=>i.id==='fas_gamingchair').owned) chairBonus = 0.8;
+        else if (catalog.find(i=>i.id==='fas_steelchair').owned) chairBonus = 0.4;
+        else if (catalog.find(i=>i.id==='fas_woodchair').owned) chairBonus = 0.2;
+
+        if (activeCoinObj.asset > 0) {
+            if (activeCoinObj.price < activeOldPrice) {
+                let stressDmg = 2.5 - dekoBonus - chairBonus;
+                if (stressDmg < 0.2) stressDmg = 0.2; // Minimum stress still applies
+                mentalHealth -= stressDmg; 
+            } else {
+                mentalHealth += 0.2; 
+            }
+        } else if (!fomoState.active) {
+            if (mentalHealth < 100) mentalHealth += (0.05 + (dekoBonus * 0.05)); 
+        }
+        
+        if (mentalHealth > 100) mentalHealth = 100;
+        if (mentalHealth <= 0 && isGameRunning) triggerGameoverInsane();
+
+        updateBars(); drawChart(); updateUI();
+        elAvatar.style.transform = `translateY(${Math.random() * 5}px)`;
+    }
+
+    // --- EVENTS ---
+    function prepareBlackout() {
+        isPreparingBlackout = true;
+        elTickerText.innerText = "⚠️ [WEATHER ALERT] Thunderstorm Warning! High risk of power outage! ⚠️";
+        
+        setTimeout(() => {
+            if(!isGameRunning) return;
+            elMainScreen.classList.add('glitch-active');
+        }, 3000);
+
+        setTimeout(() => {
+            if(!isGameRunning) return;
+            elMainScreen.classList.remove('glitch-active');
+            blackoutTimer = 13; 
+            document.getElementById('overlay-blackout').style.display = 'flex';
+            elTickerText.innerText = "[SYSTEM] BLACKOUT! Market access lost...";
+            isPreparingBlackout = false;
+        }, 4500);
+    }
+
+    function triggerRandomEvent() {
+        let r = Math.random();
+        if (r < 0.85) {
+            let macroNews = [
+                { t: "[TWEET] Elun Muse: 'DoggoCoin To The Moon!'", a: () => coins['DOGE'].price *= 2.0 },
+                { t: "[NEWS] Donul Tramp: 'Crypto is banned!' Market panics!", a: () => Object.values(coins).forEach(c => c.price *= 0.7) },
+                { t: "[GEOPOLITICS] War Tensions! Investors hoard BiteCoin.", a: () => { coins['BTC'].price *= 1.2; coins['CUMI'].price *= 0.5; } },
+                { t: "[TECH] Solunar network is down. Price plummets.", a: () => coins['SOL'].price *= 0.6 }
+            ];
+            let item = macroNews[Math.floor(Math.random() * macroNews.length)];
+            elTickerText.innerText = item.t;
+            item.a(); 
+        } else {
+            document.getElementById('telegram-icon').style.display = 'block';
+            elTickerText.innerText = "[SYSTEM] A secret message arrived on Telegram...";
+        }
+    }
+
+    function openFomo() {
+        document.getElementById('telegram-icon').style.display = 'none';
+        document.getElementById('overlay-scam').style.display = 'flex';
+    }
+
+    function betFomoCoin(percent) {
+        let amount = balance * percent;
+        if(amount > 0.01) {
+            balance -= amount;
+            
+            let baseP = 0.01;
+            coins['NAGA'].price = baseP;
+            coins['NAGA'].history = generateInitialCandles(baseP);
+            coins['NAGA'].asset = amount / baseP;
+            
+            fomoState.active = true;
+            fomoState.type = Math.random() < 0.5 ? 'rugpull' : 'moon';
+            fomoState.ticksLeft = Math.floor(Math.random() * 8) + 6; 
+            fomoState.initialInvestment = amount; 
+            
+            selectCoin('NAGA');
+            elMainScreen.classList.add('panic-active');
+            elTickerText.innerText = "🚨 [FOMO MODE] Intense! Chart is skyrocketing! Get ready to SELL! 🚨";
+            
+        } else { alert("Not enough money!"); }
+        
+        closeFomo(); updateUI();
+    }
+    
+    function closeFomo() { document.getElementById('overlay-scam').style.display = 'none'; }
+
+    // --- TRADING EXECUTION ---
+    function executeTrade(type) {
+        if (pcCondition <= 0 || blackoutTimer > 0) return; 
+
+        let amountStr = elInputAmount.value;
+        let c = coins[activeCoinId];
+        let hasFiber = catalog.find(i => i.id === 'fas_fiber').owned;
+        let delay = hasFiber ? 0 : 600; 
+
+        if(!amountStr || parseFloat(amountStr) <= 0) { alert("Enter an amount!"); return; }
+        
+        document.getElementById('btn-action-buy').disabled = true;
+        document.getElementById('btn-action-sell').disabled = true;
+        if (delay > 0) document.getElementById('processing-trade').style.display = 'block';
+
+        setTimeout(() => {
+            document.getElementById('btn-action-buy').disabled = false;
+            document.getElementById('btn-action-sell').disabled = false;
+            if (delay > 0) document.getElementById('processing-trade').style.display = 'none';
+            
+            if (pcCondition <= 0) return;
+
+            if (type === 'buy') {
+                let usd = parseFloat(amountStr);
+                if(usd > balance) usd = balance;
+                if(usd > 0) { c.asset += (usd / c.price); balance -= usd; }
+            } else if (type === 'sell') {
+                let usd = parseFloat(amountStr);
+                let a = usd / c.price;
+                
+                if(a > c.asset * 0.99) a = c.asset; 
+                
+                if(a > 0) { 
+                    let valueSold = a * c.price;
+                    balance += valueSold; 
+                    c.asset -= a; 
+
+                    if (c.id === 'NAGA' && fomoState.initialInvestment > 0) {
+                         let profit = valueSold - fomoState.initialInvestment;
+                         if (profit > 0) {
+                             let profitPercent = (profit / fomoState.initialInvestment) * 100;
+                             let mentalHeal = Math.min(profitPercent * 0.2, 50); 
+                             
+                             mentalHealth += mentalHeal;
+                             if (mentalHealth > 100) mentalHealth = 100;
+                             
+                             elTickerText.innerText = `🤑 [CASH OUT] Profit $${profit.toFixed(2)}! Sanity increased +${mentalHeal.toFixed(0)}! 🤑`;
+                         }
+                         fomoState.initialInvestment = 0; 
+                    }
+                }
+            }
+            updateUI();
+        }, delay);
+    }
+
+    // --- SHOP ---
+    function renderShop() {
+        let htmlCats = { 'cons': '', 'deko': '', 'fasi': '', 'room': '', 'pc': '', 'mon': '' };
+        
+        catalog.forEach(item => {
+            let btn = '';
+            if (item.type === 'cons') {
+                btn = `<button class="btn-shop" onclick="buyConsumable('${item.id}')">Buy $${item.price}</button>`;
+            } else {
+                btn = item.owned ? `<span style="color:var(--phosphor-green); font-size:0.8rem;">[OWNED]</span>` : `<button class="btn-shop" onclick="buyUpgrade('${item.id}')">Buy $${item.price}</button>`;
+            }
+
+            let itemStr = `<div class="shop-item"><div><span>${item.icon} <b>${item.name}</b></span><br><span style="font-size:0.65rem; color:#888;">${item.desc}</span></div>${btn}</div>`;
+            
+            if(htmlCats[item.category] !== undefined) {
+                htmlCats[item.category] += itemStr;
+            }
+        });
+
+        document.getElementById('cat-cons').innerHTML = htmlCats['cons'];
+        document.getElementById('cat-deko').innerHTML = htmlCats['deko'];
+        document.getElementById('cat-fasi').innerHTML = htmlCats['fasi'];
+        document.getElementById('cat-room').innerHTML = htmlCats['room'];
+        document.getElementById('cat-pc').innerHTML = htmlCats['pc'];
+        document.getElementById('cat-mon').innerHTML = htmlCats['mon'];
+    }
+
+    function buyConsumable(id) {
+        let item = catalog.find(i => i.id === id);
+        if (balance >= item.price) {
+            balance -= item.price;
+            if(item.healMH) { mentalHealth += item.healMH; if(mentalHealth > 100) mentalHealth = 100; }
+            if(item.healPC) { pcCondition = 100; alert("PC Repair Complete!");}
+            if(item.healMon) { monitorCondition = 100; elMainScreen.classList.remove('glitch-active'); alert("Monitor Repair Complete!");}
+            updateBars(); updateUI();
+        } else { alert("Not enough money!"); }
+    }
+
+    function buyUpgrade(id) {
+        let item = catalog.find(i => i.id === id);
+        if (balance >= item.price && !item.owned) {
+            balance -= item.price; item.owned = true;
+            
+            if(id.startsWith('mon_')) {
+                let roomMon = document.getElementById('item-monitor-upg');
+                if(roomMon) { roomMon.style.display = 'block'; roomMon.innerText = item.icon; }
+            } else if (id === 'fas_fan' || id === 'fas_ac') {
+                 let roomFan = document.getElementById('item-fan');
+                 if(roomFan) { roomFan.style.display = 'block'; roomFan.innerText = item.icon; }
+            } else if (id.startsWith('dek_')) {
+                 let roomPot = document.getElementById('item-pot');
+                 if(roomPot) { roomPot.style.display = 'block'; roomPot.innerText = item.icon; }
+            } else if (id.includes('chair')) {
+                 let roomChair = document.getElementById('item-chair');
+                 if(roomChair) { roomChair.style.display = 'block'; roomChair.innerText = item.icon; }
+            }
+            
+            if (id === 'rm_mansion') { isGameRunning = false; alert("🏆 INCREDIBLE! 🏆\nFrom a dirty dorm room, you managed to buy a $5 Million Mansion!\nYOU WIN!"); }
+            
+            updateRoomTitle();
+            renderShop(); updateUI();
+        } else if(balance < item.price) {
+             alert("Not enough money!");
+        }
+    }
+
+    function updateRoomTitle() {
+        let roomName = "DORM ROOM";
+        let roomProgression = ['rm_apt', 'rm_house', 'rm_cluster', 'rm_townhouse', 'rm_villa', 'rm_condo', 'rm_penthouse', 'rm_mansion'];
+        
+        for(let i=0; i<roomProgression.length; i++) {
+            let rm = catalog.find(item => item.id === roomProgression[i]);
+            if(rm.owned) roomName = rm.name.toUpperCase();
+        }
+        
+        document.querySelector('.room-header h2').innerText = roomName;
+    }
+
+    // --- UI & DRAW ---
+    function updateBars() {
+        document.getElementById('mh-bar').style.width = `${mentalHealth}%`;
+        document.getElementById('mh-bar').style.background = mentalHealth > 60 ? 'var(--phosphor-green)' : (mentalHealth > 25 ? 'var(--phosphor-yellow)' : 'var(--phosphor-red)');
+        
+        document.getElementById('pc-bar').style.width = `${pcCondition}%`;
+        document.getElementById('pc-bar').style.background = pcCondition > 30 ? '#33aaff' : 'var(--phosphor-red)';
+        
+        document.getElementById('mon-bar').style.width = `${monitorCondition}%`;
+        document.getElementById('mon-bar').style.background = monitorCondition > 30 ? '#aa33ff' : 'var(--phosphor-red)';
+        
+        const pcMsg = document.getElementById('pc-broken-msg');
+        const btns = ['btn-action-buy', 'btn-action-sell'];
+        if(pcCondition <= 0) {
+            pcMsg.style.display = 'flex';
+            btns.forEach(id => document.getElementById(id).disabled = true);
+        } else {
+            pcMsg.style.display = 'none';
+            btns.forEach(id => document.getElementById(id).disabled = false);
+        }
+    }
+
+    function updateUI() {
+        let c = coins[activeCoinId];
+        let netWorth = balance;
+        
+        let portHTML = '';
+        Object.values(coins).forEach(coin => {
+            let totalVal = coin.asset * coin.price;
+            netWorth += totalVal;
+            if (coin.asset > 0) {
+                let amt = coin.asset;
+                let displayAmt = coin.tier === 1 ? amt.toFixed(4) : amt.toFixed(1);
+                portHTML += `<div class="port-item"><span>${coin.id}: ${displayAmt}</span><span style="color:var(--phosphor-green)">$${totalVal.toFixed(2)}</span></div>`;
+            }
+        });
+        
+        if (portHTML === '') portHTML = '<div style="color:#666; text-align:center; padding-top:10px;">Empty</div>';
+        document.getElementById('portfolio-display').innerHTML = portHTML;
+
+        elBalance.innerText = balance.toFixed(2);
+        elNetWorth.innerText = netWorth.toFixed(2);
+        document.getElementById('active-coin-name').innerText = `${c.name} (${c.id})`;
+        
+        elAsset.innerText = (c.tier === 1 ? c.asset.toFixed(4) : c.asset.toFixed(0));
+        
+        let p = c.price;
+        elTickerPrice.innerText = "$" + (c.tier === 1 ? p.toFixed(2) : (c.tier === 2 ? p.toFixed(4) : p.toFixed(6)));
+
+        // Lock Tabs if FOMO is active
+        if(fomoState.active) {
+            document.getElementById('coin-categories').style.pointerEvents = 'none';
+            document.getElementById('coin-categories').style.opacity = '0.3';
+            document.querySelector('.tabs').style.pointerEvents = 'none';
+        } else {
+            document.getElementById('coin-categories').style.pointerEvents = 'auto';
+            document.getElementById('coin-categories').style.opacity = '1';
+            document.querySelector('.tabs').style.pointerEvents = 'auto';
+        }
+    }
+
+    function drawChart() {
+        let c = coins[activeCoinId]; let hist = c.history;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        let maxP = Math.max(...hist.map(d=>d.h)) * 1.01; let minP = Math.min(...hist.map(d=>d.l)) * 0.99;
+        let range = maxP - minP || 1; let stepX = canvas.width / hist.length;
+
+        for (let i = 0; i < hist.length; i++) {
+            let candle = hist[i]; let x = i * stepX + (stepX * 0.1); let w = stepX * 0.8;
+            let yO = canvas.height - ((candle.o - minP) / range * canvas.height);
+            let yC = canvas.height - ((candle.c - minP) / range * canvas.height);
+            let yH = canvas.height - ((candle.h - minP) / range * canvas.height);
+            let yL = canvas.height - ((candle.l - minP) / range * canvas.height);
+
+            let isGreen = candle.c >= candle.o;
+            ctx.fillStyle = isGreen ? '#33ff33' : '#ff3333'; ctx.strokeStyle = ctx.fillStyle;
+
+            ctx.beginPath(); ctx.moveTo(x + w/2, yH); ctx.lineTo(x + w/2, yL); ctx.stroke();
+            let bodyY = Math.min(yO, yC); let bodyH = Math.max(Math.abs(yO - yC), 1); 
+            ctx.fillRect(x, bodyY, w, bodyH);
+        }
+        let last = hist[hist.length-1];
+        elTickerPrice.className = last.c >= last.o ? 'color-green' : 'color-red';
+    }
+
+    // --- GAME OVER ---
+    function triggerGameoverInsane() {
+        isGameRunning = false;
+        document.getElementById('alert-insane').style.display = 'flex';
+        elAvatar.innerText = '🤯'; 
+    }
+
+    function resetGame() {
+        document.getElementById('alert-insane').style.display = 'none';
+        balance = 10.00; mentalHealth = 100; pcCondition = 100; monitorCondition = 100;
+        bearMarketTicks = 0; blackoutTimer = 0; isPreparingBlackout = false; isGameRunning = true;
+        fomoState.active = false;
+        elAvatar.innerText = '🧑‍💻'; elMainScreen.classList.remove('glitch-active', 'panic-active');
+        
+        Object.values(coins).forEach(c => {
+            c.asset = 0;
+            let baseP = c.tier === 1 ? (c.id==='BTC'?60000:(c.id==='ETH'?3000:150)) : (c.tier === 2 ? 1.0 : 0.01);
+            c.price = baseP; c.history = generateInitialCandles(baseP);
+        });
+        updateBars(); updateUI(); renderShop(); drawChart();
+    }
+
+    init();
+</script>
+</body>
+</html>
